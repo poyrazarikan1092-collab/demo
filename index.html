@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="tr" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EticaretKar - E-Ticaret Kâr, Komisyon ve ROAS Hesaplama Platformu</title>
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2357656092091032"
+ crossorigin="anonymous"></script>
+    <!-- SEO & AdSense Meta Etiketleri -->
+    <meta name="description" content="Trendyol, Hepsiburada, Amazon ve N11 kâr marjı, pazaryeri komisyonu, ROAS ve iade maliyeti hesaplama aracı. Ücretsiz e-ticaret kârlılık analizi yapın.">
+    <meta name="keywords" content="e-ticaret kâr hesaplama, trendyol komisyon hesaplama, hepsiburada kâr marjı, roas hesaplama, pazaryeri komisyon oranları">
+    <meta name="robots" content="index, follow">
+
+    <!-- Tailwind CSS & FontAwesome -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Stripe SDK (Ödeme Altyapısı) -->
+    <script src="https://js.stripe.com/v3/"></script>
+
+    <!-- GOOGLE ADSENSE KODU (ca-pub-XXXXXXXXXXXXXXXX değerini panelinizdeki ID ile değiştirin) -->
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXXXXXXXXXX" crossorigin="anonymous"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                      
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        @media print {
+            header, footer, .no-print, .adsbygoogle, #authModal, #payModal { display: none !important; }
+            body { background: white !important; color: black !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+    <!-- NAVİGASYON -->
+    <header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-800/90 backdrop-blur border-b border-slate-200 dark:border-slate-700">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-blue-500/30">
+                    <i class="fa-solid fa-chart-pie"></i>
+                </div>
+                <div>
+                    <span class="font-extrabold text-xl tracking-tight bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">EticaretKar</span>
+                    <span id="userBadge" class="text-xs px-2 py-0.5 ml-1 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-full font-medium">Ücretsiz Plan</span>
+                </div>
+            </div>
+
+            <div class="hidden md:flex items-center space-x-1">
+                <button onclick="switchTab('quick')" id="nav-quick" class="nav-btn px-3 py-2 rounded-lg text-sm font-semibold transition bg-blue-50 text-blue-600 dark:bg-blue-900/40 dark:text-blue-400">Hızlı Hesapla</button>
+                <button onclick="switchTab('detailed')" id="nav-detailed" class="nav-btn px-3 py-2 rounded-lg text-sm font-semibold transition text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700">Satmalı mıyım?</button>
+                <button onclick="switchTab('target')" id="nav-target" class="nav-btn px-3 py-2 rounded-lg text-sm font-semibold transition text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700">Hedef Fiyat</button>
+                <button onclick="switchTab('matrix')" id="nav-matrix" class="nav-btn px-3 py-2 rounded-lg text-sm font-semibold transition text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700">Karşılaştırma</button>
+                <button onclick="switchTab('roas')" id="nav-roas" class="nav-btn px-3 py-2 rounded-lg text-sm font-semibold transition text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-1">
+                    ROAS & İade <i class="fa-solid fa-lock text-[10px] text-amber-500 pro-lock"></i>
+                </button>
+                <button onclick="switchTab('projection')" id="nav-projection" class="nav-btn px-3 py-2 rounded-lg text-sm font-semibold transition text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-1">
+                    Projeksiyon <i class="fa-solid fa-lock text-[10px] text-amber-500 pro-lock"></i>
+                </button>
+            </div>
+
+            <div class="flex items-center space-x-3">
+                <select id="currencySelect" onchange="updateCurrency()" class="bg-slate-100 dark:bg-slate-700 text-xs font-bold rounded-lg px-2 py-1.5 border-none outline-none cursor-pointer">
+                    <option value="₺">₺ (TRY)</option>
+                    <option value="$">$ (USD)</option>
+                    <option value="€">€ (EUR)</option>
+                </select>
+
+                <button id="themeToggle" onclick="toggleTheme()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition">
+                    <i class="fa-solid fa-moon dark:hidden"></i>
+                    <i class="fa-solid fa-sun hidden dark:block"></i>
+                </button>
+                
+                <button id="accountBtn" onclick="openAuthModal()" class="bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-200 px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1">
+                    <i class="fa-solid fa-user"></i> Giriş Yap
+                </button>
+
+                <button id="proUpgradeBtn" onclick="openPayModal()" class="bg-amber-500 hover:bg-amber-600 text-white px-3 py-1.5 rounded-xl text-xs font-semibold shadow-md transition flex items-center gap-1">
+                    <i class="fa-solid fa-crown"></i> PRO'ya Geç
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MOBİL MENÜ -->
+    <div class="md:hidden bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 overflow-x-auto no-scrollbar flex p-2 space-x-2 no-print">
+        <button onclick="switchTab('quick')" id="mnav-quick" class="nav-btn-m text-xs whitespace-nowrap px-3 py-1.5 rounded-lg font-semibold bg-blue-600 text-white">Hızlı</button>
+        <button onclick="switchTab('detailed')" id="mnav-detailed" class="nav-btn-m text-xs whitespace-nowrap px-3 py-1.5 rounded-lg font-semibold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">Satmalı mıyım?</button>
+        <button onclick="switchTab('target')" id="mnav-target" class="nav-btn-m text-xs whitespace-nowrap px-3 py-1.5 rounded-lg font-semibold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">Hedef Fiyat</button>
+        <button onclick="switchTab('matrix')" id="mnav-matrix" class="nav-btn-m text-xs whitespace-nowrap px-3 py-1.5 rounded-lg font-semibold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">Karşılaştırma</button>
+        <button onclick="switchTab('roas')" id="mnav-roas" class="nav-btn-m text-xs whitespace-nowrap px-3 py-1.5 rounded-lg font-semibold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">ROAS / İade 👑</button>
+        <button onclick="switchTab('projection')" id="mnav-projection" class="nav-btn-m text-xs whitespace-nowrap px-3 py-1.5 rounded-lg font-semibold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">Projeksiyon 👑</button>
+    </div>
+
+    <!-- ADSENSE REKLAM ALANI 1: ÜST BANNER (AdSense Politikalarına Tam Uygun) -->
+    <div class="max-w-7xl mx-auto px-4 mt-4 w-full no-print">
+        <div class="text-[10px] text-center text-slate-400 uppercase tracking-wider mb-1 font-semibold">REKLAM</div>
+        <div class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden flex items-center justify-center min-h-[90px]">
+            <ins class="adsbygoogle"
+                 style="display:block; width:100%; text-align:center;"
+                 data-ad-client="ca-pub-XXXXXXXXXXXXXXXX"
+                 data-ad-slot="1234567890"
+                 data-ad-format="auto"
+                 data-full-width-responsive="true"></ins>
+            <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+        </div>
+    </div>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-grow w-full space-y-10">
+
+        <!-- 1. HIZLI HESAPLA TAB -->
+        <section id="tab-quick" class="tab-content block space-y-6">
+            <div class="bg-gradient-to-r from-blue-600 to-indigo-700 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
+                <div class="relative z-10 max-w-2xl">
+                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">E-Ticaret Net Kârınızı Saniyeler İçinde Hesaplayın</h1>
+                    <p class="mt-2 text-blue-100 text-xs sm:text-sm">Görünmeyen giderler, pazaryeri komisyonları ve KDV yükü altında ezilmeyin. Değerleri girin ve net kârınızı anında görün.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Girdiler -->
+                <div class="lg:col-span-2 bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-4">
+                    <div class="flex justify-between items-center border-b pb-3 border-slate-100 dark:border-slate-700">
+                        <h2 class="font-bold text-lg flex items-center gap-2">
+                            <i class="fa-solid fa-bolt text-amber-500"></i> Hızlı Hesaplama Metrikleri
+                        </h2>
+                        <button onclick="resetQuickForm()" class="text-xs text-slate-500 hover:text-red-500 font-medium transition flex items-center gap-1">
+                            <i class="fa-solid fa-rotate-left"></i> Formu Sıfırla
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-slate-600 dark:text-slate-400">Pazaryeri & Kategori</label>
+                            <select id="quickMp" onchange="updateQuickComm(); calculateQuick();" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm font-medium focus:outline-none focus:border-blue-500">
+                                <option value="trendyol">Trendyol (%18)</option>
+                                <option value="hepsiburada">Hepsiburada (%17)</option>
+                                <option value="amazon">Amazon Türkiye (%13)</option>
+                                <option value="n11">N11 (%15)</option>
+                                <option value="ciceksepeti">Çiçeksepeti (%20)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-slate-600 dark:text-slate-400">Kategori Komisyon Oranı (%)</label>
+                            <input type="number" id="quickComm" placeholder="Örn: 18" oninput="calculateQuick()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm font-medium focus:outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-slate-600 dark:text-slate-400">Alış Fiyatı (KDV Dahil)</label>
+                            <input type="number" id="quickBuy" placeholder="Örn: 150" oninput="calculateQuick()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm font-medium focus:outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-slate-600 dark:text-slate-400">Satış Fiyatı (KDV Dahil)</label>
+                            <input type="number" id="quickSell" placeholder="Örn: 399" oninput="calculateQuick()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm font-medium focus:outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-slate-600 dark:text-slate-400">Tahmini Kargo Gideri</label>
+                            <input type="number" id="quickShip" placeholder="Örn: 45" oninput="calculateQuick()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm font-medium focus:outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-slate-600 dark:text-slate-400">KDV Oranı (%)</label>
+                            <select id="quickVat" onchange="calculateQuick()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm font-medium focus:outline-none focus:border-blue-500">
+                                <option value="20" selected>%20 Standard</option>
+                                <option value="10">%10 İndirimli</option>
+                                <option value="1">%1 Temel Gıda/Tekstil</option>
+                                <option value="0">%0 KDV Muaf</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 border-t border-slate-100 dark:border-slate-700 space-y-2">
+                        <div class="flex justify-between text-xs font-semibold text-slate-500">
+                            <span>Gider & Kâr Dağılım Oranı</span>
+                            <span id="breakdownHint">Veri Bekleniyor</span>
+                        </div>
+                        <div class="w-full h-3 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden flex">
+                            <div id="barBuy" class="bg-amber-500 h-full transition-all" style="width: 0%" title="Ürün Maliyeti"></div>
+                            <div id="barComm" class="bg-indigo-500 h-full transition-all" style="width: 0%" title="Komisyon"></div>
+                            <div id="barShip" class="bg-sky-500 h-full transition-all" style="width: 0%" title="Kargo"></div>
+                            <div id="barVat" class="bg-purple-500 h-full transition-all" style="width: 0%" title="Ödenecek KDV"></div>
+                            <div id="barProfit" class="bg-emerald-500 h-full transition-all" style="width: 0%" title="Net Kâr"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sonuç Kartı -->
+                <div class="bg-gradient-to-br from-slate-900 to-indigo-950 text-white p-6 rounded-2xl shadow-xl flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                            <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Hesaplama Özeti</span>
+                            <span id="quickStatusBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-400 border border-slate-700">BEKLENİYOR</span>
+                        </div>
+                        <div class="mt-6 space-y-3">
+                            <div class="flex justify-between text-sm">
+                                <span class="text-slate-400">Komisyon Tutarı:</span>
+                                <span id="resComm" class="font-semibold text-slate-200">0.00 ₺</span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-slate-400">Net Ödenecek KDV:</span>
+                                <span id="resVat" class="font-semibold text-slate-200">0.00 ₺</span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-slate-400">Toplam Giderler:</span>
+                                <span id="resTotalCost" class="font-semibold text-red-400">0.00 ₺</span>
+                            </div>
+                            <div class="pt-4 border-t border-slate-800">
+                                <span class="text-xs text-slate-400">Sipariş Başı Net Kâr</span>
+                                <div id="resNetProfit" class="text-3xl font-extrabold text-emerald-400">0.00 ₺</div>
+                            </div>
+                            <div>
+                                <span class="text-xs text-slate-400">Net Kâr Marjı (Ciro)</span>
+                                <div id="resMargin" class="text-xl font-bold text-blue-400">%0.00</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="space-y-2 mt-6">
+                        <button onclick="shareResult()" class="w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-bold text-xs shadow-lg shadow-blue-600/30 transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-share-nodes"></i> Sonucu Paylaş
+                        </button>
+                        <button onclick="window.print()" class="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl font-bold text-xs transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-print"></i> Raporu Yazdır / PDF
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. SATMALI MIYIM TAB -->
+        <section id="tab-detailed" class="tab-content hidden space-y-6">
+            <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
+                <h2 class="font-bold text-lg mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-magnifying-glass-chart text-blue-600"></i> "Bu Ürünü Satmalı mıyım?" Fizibilite Motoru
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Alış Fiyatı</label>
+                        <input type="number" id="detBuy" placeholder="Örn: 200" oninput="calculateFeasibility()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Satış Fiyatı</label>
+                        <input type="number" id="detSell" placeholder="Örn: 450" oninput="calculateFeasibility()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Komisyon Oranı (%)</label>
+                        <input type="number" id="detComm" placeholder="Örn: 20" oninput="calculateFeasibility()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Kargo Maliyeti</label>
+                        <input type="number" id="detShip" placeholder="Örn: 45" oninput="calculateFeasibility()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Ürün Başı Reklam Harcaması</label>
+                        <input type="number" id="detAds" placeholder="Örn: 25" oninput="calculateFeasibility()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Paketleme & Ekstra Gider</label>
+                        <input type="number" id="detExtra" placeholder="Örn: 10" oninput="calculateFeasibility()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                    </div>
+                </div>
+
+                <div class="mt-6 p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-bold uppercase tracking-wider text-slate-500">Sistem Kararı:</span>
+                        <span id="feasBadge" class="text-sm font-extrabold px-4 py-1.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">DEĞERLERİ GİRİNİZ</span>
+                    </div>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                        <div class="bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+                            <span class="text-xs text-slate-400 block">Tahmini Net Kâr</span>
+                            <span id="feasProfit" class="text-lg font-bold text-slate-500">0.00 ₺</span>
+                        </div>
+                        <div class="bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+                            <span class="text-xs text-slate-400 block">Net Kâr Marjı</span>
+                            <span id="feasMargin" class="text-lg font-bold text-slate-500">%0.00</span>
+                        </div>
+                        <div class="bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+                            <span class="text-xs text-slate-400 block">Reklam Dayanıklılığı</span>
+                            <span id="feasAdSens" class="text-lg font-bold text-slate-500">-</span>
+                        </div>
+                        <div class="bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+                            <span class="text-xs text-slate-400 block">Başabaş ROAS</span>
+                            <span id="feasBreakEven" class="text-lg font-bold text-slate-500">-</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. HEDEF FİYAT TAB -->
+        <section id="tab-target" class="tab-content hidden space-y-6">
+            <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
+                <h2 class="font-bold text-lg mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-bullseye text-indigo-600"></i> "Hangi Fiyata Satmalıyım?" Matrisi
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Alış Fiyatı</label>
+                        <input type="number" id="targetBuy" placeholder="Örn: 200" oninput="calculateTargetMatrix()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Hedef Net Kâr Marjı (%)</label>
+                        <input type="number" id="targetMargin" placeholder="Örn: 20" oninput="calculateTargetMatrix()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Pazaryeri Komisyonu (%)</label>
+                        <input type="number" id="targetComm" placeholder="Örn: 18" oninput="calculateTargetMatrix()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Sabit Kargo + Paket</label>
+                        <input type="number" id="targetShip" placeholder="Örn: 45" oninput="calculateTargetMatrix()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left border-collapse">
+                        <thead class="text-xs uppercase bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                            <tr>
+                                <th class="p-3 rounded-l-xl">Satış Fiyatı</th>
+                                <th class="p-3">Komisyon</th>
+                                <th class="p-3">Net Kâr</th>
+                                <th class="p-3">Kâr Marjı (%)</th>
+                                <th class="p-3 rounded-r-xl">Durum</th>
+                            </tr>
+                        </thead>
+                        <tbody id="targetTableBody" class="divide-y divide-slate-100 dark:divide-slate-700">
+                            <tr>
+                                <td colspan="5" class="p-4 text-center text-slate-400">Hesaplama yapmak için lütfen yukarıdaki bilgileri doldurun.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. PAZARYERİ KARŞILAŞTIRMA TAB -->
+        <section id="tab-matrix" class="tab-content hidden space-y-6">
+            <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
+                <h2 class="font-bold text-lg mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-code-compare text-emerald-600"></i> Pazaryerleri Karşılaştırma Analizi
+                </h2>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Ürün Alış Fiyatı</label>
+                        <input type="number" id="matrixBuy" placeholder="Örn: 150" oninput="calculateMatrix()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Hedef Satış Fiyatı</label>
+                        <input type="number" id="matrixSell" placeholder="Örn: 400" oninput="calculateMatrix()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Tahmini Desi/Kargo</label>
+                        <input type="number" id="matrixShip" placeholder="Örn: 45" oninput="calculateMatrix()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                    </div>
+                </div>
+
+                <div id="bestPlatformBanner" class="p-4 rounded-xl bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 flex items-center gap-3 mb-6">
+                    <i class="fa-solid fa-trophy text-amber-500 text-2xl"></i>
+                    <div>
+                        <span class="text-xs font-bold text-slate-500 dark:text-slate-300 uppercase">Karşılaştırma Durumu</span>
+                        <p id="bestPlatformText" class="font-semibold text-sm text-slate-600 dark:text-slate-300">Hesaplama için alış, satış ve kargo değerlerini girin.</p>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="text-xs uppercase bg-slate-100 dark:bg-slate-700">
+                            <tr>
+                                <th class="p-3">Pazaryeri</th>
+                                <th class="p-3">Komisyon %</th>
+                                <th class="p-3">Kargo</th>
+                                <th class="p-3">Net Kâr</th>
+                                <th class="p-3">Marj</th>
+                            </tr>
+                        </thead>
+                        <tbody id="matrixTableBody" class="divide-y divide-slate-100 dark:divide-slate-700">
+                            <tr>
+                                <td colspan="5" class="p-4 text-center text-slate-400">Hesaplama bekleniyor...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ADSENSE REKLAM ALANI 2: İÇERİK ARASI BANNER (İhlalsiz Temiz Bölge) -->
+        <div class="my-6 w-full no-print">
+            <div class="text-[10px] text-center text-slate-400 uppercase tracking-wider mb-1 font-semibold">REKLAM</div>
+            <div class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden flex items-center justify-center min-h-[100px]">
+                <ins class="adsbygoogle"
+                     style="display:block"
+                     data-ad-client="ca-pub-XXXXXXXXXXXXXXXX"
+                     data-ad-slot="0987654321"
+                     data-ad-format="auto"
+                     data-full-width-responsive="true"></ins>
+                <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+            </div>
+        </div>
+
+        <!-- 5. ROAS & İADE TAB (PRO KİLİTLİ) -->
+        <section id="tab-roas" class="tab-content hidden space-y-6">
+            <div id="roasProGate" class="hidden bg-amber-500/10 border border-amber-500/30 rounded-2xl p-6 text-center space-y-3">
+                <i class="fa-solid fa-crown text-amber-500 text-3xl"></i>
+                <h3 class="font-bold text-lg">ROAS ve İade Analizi PRO Özelliktir</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">Reklamlarınızın gerçek verimliliğini ve iade maliyetlerinin net kârınıza etkisini ölçmek için PRO hesaba geçin.</p>
+                <button onclick="openPayModal()" class="bg-amber-500 hover:bg-amber-600 text-white font-bold px-4 py-2 rounded-xl text-xs transition">PRO Pakete Yükselt</button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-4">
+                    <h3 class="font-bold text-md flex items-center gap-2">
+                        <i class="fa-solid fa-rectangle-ad text-purple-600"></i> ROAS & Reklam Verimliliği
+                    </h3>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Toplam Reklam Harcaması</label>
+                        <input type="number" id="roasSpend" placeholder="Örn: 5000" oninput="calculateRoas()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Reklamdan Gelen Ciro</label>
+                        <input type="number" id="roasRevenue" placeholder="Örn: 25000" oninput="calculateRoas()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                    </div>
+                    <div class="p-4 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs text-slate-400 font-semibold">ROAS Değeri</span>
+                            <span id="resRoasVal" class="text-xl font-extrabold text-purple-600 dark:text-purple-400">0.00x</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs text-slate-400 font-semibold">Reklam Maliyet Oranı (COS)</span>
+                            <span id="resCosVal" class="text-sm font-bold text-slate-600 dark:text-slate-300">%0.00</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-4">
+                    <h3 class="font-bold text-md flex items-center gap-2">
+                        <i class="fa-solid fa-rotate-left text-red-500"></i> İade Maliyeti Etkisi
+                    </h3>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold mb-1">Toplam Sipariş Adedi</label>
+                            <input type="number" id="retOrders" placeholder="Örn: 100" oninput="calculateReturnCost()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1">İade Oranı (%)</label>
+                            <input type="number" id="retRate" placeholder="Örn: 5" oninput="calculateReturnCost()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Sipariş Başı Çift Yönlü İade Kargo Maliyeti</label>
+                        <input type="number" id="retShipCost" placeholder="Örn: 80" oninput="calculateReturnCost()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                    </div>
+                    <div class="p-4 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs text-slate-400 font-semibold">Tahmini İade Adedi</span>
+                            <span id="resRetQty" class="text-sm font-bold text-slate-700 dark:text-slate-200">0 Adet</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs text-slate-400 font-semibold">Toplam İade Kargo Zararı</span>
+                            <span id="resRetTotalLoss" class="text-lg font-extrabold text-red-500">0.00 ₺</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. PROJEKSİYON TAB (PRO KİLİTLİ) -->
+        <section id="tab-projection" class="tab-content hidden space-y-6">
+            <div id="projProGate" class="hidden bg-amber-500/10 border border-amber-500/30 rounded-2xl p-6 text-center space-y-3">
+                <i class="fa-solid fa-crown text-amber-500 text-3xl"></i>
+                <h3 class="font-bold text-lg">Gelişmiş Projeksiyon PRO Özelliktir</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">Aylık ve yıllık büyüme hedeflerinizi simüle etmek için PRO üyeliğinizi başlatın.</p>
+                <button onclick="openPayModal()" class="bg-amber-500 hover:bg-amber-600 text-white font-bold px-4 py-2 rounded-xl text-xs transition">PRO Pakete Yükselt</button>
+            </div>
+
+            <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-4">
+                <h2 class="font-bold text-lg flex items-center gap-2">
+                    <i class="fa-solid fa-chart-line text-blue-600"></i> Aylık & Yıllık Satış Projeksiyonu
+                </h2>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Aylık Tahmini Hedef Satış (Adet)</label>
+                        <input type="number" id="projSalesQty" placeholder="Örn: 200" oninput="calculateProjection()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Birim Satış Fiyatı</label>
+                        <input type="number" id="projPrice" placeholder="Örn: 350" oninput="calculateProjection()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Birim Net Kâr</label>
+                        <input type="number" id="projUnitProfit" placeholder="Örn: 75" oninput="calculateProjection()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
+                    <div class="bg-blue-50 dark:bg-blue-950/40 p-4 rounded-xl border border-blue-200 dark:border-blue-800">
+                        <span class="text-xs text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider">Aylık Projeksiyon</span>
+                        <div class="mt-2 space-y-1">
+                            <div class="flex justify-between text-sm"><span>Aylık Ciro:</span><span id="projMonthlyRev" class="font-bold text-slate-800 dark:text-slate-100">0.00 ₺</span></div>
+                            <div class="flex justify-between text-sm"><span>Aylık Net Kâr:</span><span id="projMonthlyProfit" class="font-extrabold text-emerald-600 dark:text-emerald-400">0.00 ₺</span></div>
+                        </div>
+                    </div>
+                    <div class="bg-indigo-50 dark:bg-indigo-950/40 p-4 rounded-xl border border-indigo-200 dark:border-indigo-800">
+                        <span class="text-xs text-indigo-600 dark:text-indigo-400 font-bold uppercase tracking-wider">Yıllık Projeksiyon</span>
+                        <div class="mt-2 space-y-1">
+                            <div class="flex justify-between text-sm"><span>Yıllık Ciro:</span><span id="projYearlyRev" class="font-bold text-slate-800 dark:text-slate-100">0.00 ₺</span></div>
+                            <div class="flex justify-between text-sm"><span>Yıllık Net Kâr:</span><span id="projYearlyProfit" class="font-extrabold text-emerald-600 dark:text-emerald-400">0.00 ₺</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+<footer class="bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 py-6 mt-12 no-print">
+  <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500 space-y-2">
+    <p>&copy; 2026 EticaretKar. Tüm Hakları Saklıdır. Pazaryeri komisyon oranları ve kargo maliyetleri tahmini hesaplamalardır.</p>
+    <p class="space-x-4">
+      <a href="https://www.termsfeed.com/live/fc26e6d9-2d70-4763-9f07-4" class="hover:underline">Gizlilik Politikası</a>
+      <span>•</span>
+      <a href="#" class="hover:underline">Kullanım Şartları</a>
+      <span>•</span>
+      <a href="#" class="hover:underline">İletişim</a>
+    </p>
+  </div>
+</footer>
+    <!-- ÜYELİK GİRİŞ MODAL (AdSense İhlalsiz) -->
+    <div id="authModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl relative border border-slate-200 dark:border-slate-700">
+            <button onclick="closeAuthModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 text-lg"><i class="fa-solid fa-xmark"></i></button>
+            <h3 class="text-xl font-bold mb-2">Hesabınıza Giriş Yapın</h3>
+            <p class="text-xs text-slate-500 mb-6">Hesaplamalarınızı kaydetmek ve PRO avantajlara erişmek için e-postanız ile oturum açın.</p>
+            <form onsubmit="handleAuth(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold mb-1">E-Posta Adresi</label>
+                    <input type="email" id="authEmail" required placeholder="ornek@eticaret.com" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold mb-1">Şifre</label>
+                    <input type="password" id="authPassword" required placeholder="••••••••" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-sm">
+                </div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl text-xs transition shadow-lg shadow-blue-600/30">
+                    Giriş Yap / Kaydol
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ÖDEME / PRO MODAL (Stripe / Iyzico Altyapı Hazırlığı) -->
+    <div id="payModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl relative border border-slate-200 dark:border-slate-700 space-y-6">
+            <button onclick="closePayModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 text-lg"><i class="fa-solid fa-xmark"></i></button>
+            <div class="text-center space-y-2">
+                <span class="px-3 py-1 bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 text-xs font-bold rounded-full">ETİCARETKAR PRO</span>
+                <h3 class="text-2xl font-extrabold">İşletmenizi Büyütün</h3>
+                <p class="text-xs text-slate-500">Sınırsız simülasyon, ROAS & İade analizi ve yıllık projeksiyon aracı.</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div class="border-2 border-blue-600 rounded-2xl p-4 bg-blue-50/30 dark:bg-blue-900/10 text-center relative">
+                    <span class="absolute -top-3 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">POPÜLER</span>
+                    <h4 class="font-bold text-sm">Aylık Plan</h4>
+                    <div class="text-2xl font-black my-2">149 ₺<span class="text-xs font-normal text-slate-400">/ay</span></div>
+                    <button onclick="startCheckout('monthly')" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2 rounded-xl transition">Seç & Öde</button>
+                </div>
+                <div class="border border-slate-200 dark:border-slate-700 rounded-2xl p-4 text-center">
+                    <h4 class="font-bold text-sm">Yıllık Plan</h4>
+                    <div class="text-2xl font-black my-2">1.190 ₺<span class="text-xs font-normal text-slate-400">/yıl</span></div>
+                    <button onclick="startCheckout('yearly')" class="w-full bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold py-2 rounded-xl transition">Seç & Öde</button>
+                </div>
+            </div>
+
+            <div class="text-center text-[11px] text-slate-400 flex items-center justify-center gap-2">
+                <i class="fa-solid fa-shield-halved text-emerald-500"></i> 256-bit SSL Güvenli İyzico / Stripe Ödeme Altyapısı
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT MOTORU -->
+    <script>
+        let currentCurrency = '₺';
+        let currentUser = null; // { email: '', isPro: false }
+
+        // Stripe API Kurulumu (Kendi Stripe 'pk_live_...' anahtarınızı girin)
+        const stripe = window.Stripe ? Stripe('pk_test_TYooMQauvd3q5415pyBUNyH7') : null;
+
+        const defaultCommissions = {
+            trendyol: 18,
+            hepsiburada: 17,
+            amazon: 13,
+            n11: 15,
+            ciceksepeti: 20
+        };
+
+        // Koyu / Açık Tema Yönetimi
+        function toggleTheme() {
+            const html = document.documentElement;
+            if (html.classList.contains('dark')) {
+                html.classList.remove('dark');
+                html.classList.add('light');
+            } else {
+                html.classList.remove('light');
+                html.classList.add('dark');
+            }
+        }
+
+        // Para Birimi Yönetimi
+        function updateCurrency() {
+            currentCurrency = document.getElementById('currencySelect').value;
+            calculateQuick();
+            calculateFeasibility();
+            calculateTargetMatrix();
+            calculateMatrix();
+            calculateRoas();
+            calculateReturnCost();
+            calculateProjection();
+        }
+
+        // Tab Değişimi & PRO Erişim Kontrolü (AdSense Taramalarına İzin Verir)
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => {
+                el.classList.add('hidden');
+                el.classList.remove('block');
+            });
+
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+            document.getElementById(`tab-${tabId}`).classList.add('block');
+
+            // Masaüstü Buton Stilleri
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.className = 'nav-btn px-3 py-2 rounded-lg text-sm font-semibold transition text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700';
+            });
+            const activeNav = document.getElementById(`nav-${tabId}`);
+            if (activeNav) {
+                activeNav.className = 'nav-btn px-3 py-2 rounded-lg text-sm font-semibold transition bg-blue-50 text-blue-600 dark:bg-blue-900/40 dark:text-blue-400';
+            }
+
+            // PRO Özellik Geçitleri
+            const isPro = currentUser && currentUser.isPro;
+            if (tabId === 'roas') {
+                document.getElementById('roasProGate').classList.toggle('hidden', isPro);
+            }
+            if (tabId === 'projection') {
+                document.getElementById('projProGate').classList.toggle('hidden', isPro);
+            }
+        }
+
+        // Modal Yönetimleri
+        function openAuthModal() { document.getElementById('authModal').classList.remove('hidden'); }
+        function closeAuthModal() { document.getElementById('authModal').classList.add('hidden'); }
+        function openPayModal() { document.getElementById('payModal').classList.remove('hidden'); }
+        function closePayModal() { document.getElementById('payModal').classList.add('hidden'); }
+
+        // Üyelik İşlemi
+        function handleAuth(e) {
+            e.preventDefault();
+            const email = document.getElementById('authEmail').value;
+            currentUser = { email: email, isPro: false };
+            
+            document.getElementById('accountBtn').innerHTML = `<i class="fa-solid fa-user-check text-emerald-500"></i> ${email.split('@')[0]}`;
+            closeAuthModal();
+            alert('Başarıyla giriş yapıldı!');
+        }
+
+        // Stripe Checkout Ödeme Tetikleyici
+        function startCheckout(plan) {
+            if (!currentUser) {
+                closePayModal();
+                openAuthModal();
+                alert('Lütfen önce giriş yapın veya ücretsiz hesap oluşturun.');
+                return;
+            }
+
+            // Demo modunda simüle edilmiş başarılı ödeme testi
+            alert(`${plan.toUpperCase()} paket seçildi. Ödeme sayfasına yönlendiriliyorsunuz...`);
+            
+            // Üyelik Yükseltme Simülasyonu (Backend entegrasyonunda bu kısım Stripe Webhook ile güncellenir)
+            currentUser.isPro = true;
+            document.getElementById('userBadge').innerText = 'PRO Plan';
+            document.getElementById('userBadge').className = 'text-xs px-2 py-0.5 ml-1 bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 rounded-full font-bold border border-amber-300 dark:border-amber-700';
+            document.querySelectorAll('.pro-lock').forEach(el => el.remove());
+            
+            closePayModal();
+            alert('Tebrikler! PRO üyeliğiniz aktif edildi.');
+        }
+
+        function updateQuickComm() {
+            const mp = document.getElementById('quickMp').value;
+            if (defaultCommissions[mp]) {
+                document.getElementById('quickComm').value = defaultCommissions[mp];
+            }
+        }
+
+        // 1. HIZLI HESAPLAMA MOTORU
+        function calculateQuick() {
+            const buy = parseFloat(document.getElementById('quickBuy').value) || 0;
+            const sell = parseFloat(document.getElementById('quickSell').value) || 0;
+            const commRate = parseFloat(document.getElementById('quickComm').value) || 0;
+            const ship = parseFloat(document.getElementById('quickShip').value) || 0;
+            const vatRate = parseFloat(document.getElementById('quickVat').value) || 0;
+
+            if (sell === 0) {
+                document.getElementById('resComm').innerText = `0.00 ${currentCurrency}`;
+                document.getElementById('resVat').innerText = `0.00 ${currentCurrency}`;
+                document.getElementById('resTotalCost').innerText = `0.00 ${currentCurrency}`;
+                document.getElementById('resNetProfit').innerText = `0.00 ${currentCurrency}`;
+                document.getElementById('resMargin').innerText = '%0.00';
+                document.getElementById('quickStatusBadge').innerText = 'BEKLENİYOR';
+                document.getElementById('quickStatusBadge').className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-400 border border-slate-700';
+                return;
+            }
+
+            const commAmount = sell * (commRate / 100);
+            const vatFactor = (1 + vatRate / 100);
+            const salesVat = sell - (sell / vatFactor);
+            const buyVat = buy - (buy / vatFactor);
+            const commVat = commAmount - (commAmount / 1.20);
+            const shipVat = ship - (ship / 1.20);
+
+            const payableVat = Math.max(0, salesVat - (buyVat + commVat + shipVat));
+            const totalCost = buy + commAmount + ship + payableVat;
+            const netProfit = sell - totalCost;
+            const margin = (netProfit / sell) * 100;
+
+            document.getElementById('resComm').innerText = `${commAmount.toFixed(2)} ${currentCurrency}`;
+            document.getElementById('resVat').innerText = `${payableVat.toFixed(2)} ${currentCurrency}`;
+            document.getElementById('resTotalCost').innerText = `${totalCost.toFixed(2)} ${currentCurrency}`;
+            document.getElementById('resNetProfit').innerText = `${netProfit.toFixed(2)} ${currentCurrency}`;
+            document.getElementById('resMargin').innerText = `%${margin.toFixed(2)}`;
+
+            const badge = document.getElementById('quickStatusBadge');
+            if (netProfit > 0) {
+                badge.innerText = 'KÂRLI';
+                badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-950 text-emerald-400 border border-emerald-800';
+            } else if (netProfit === 0) {
+                badge.innerText = 'BAŞABAŞ';
+                badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-950 text-amber-400 border border-amber-800';
+            } else {
+                badge.innerText = 'ZARARDA';
+                badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-red-950 text-red-400 border border-red-800';
+            }
+
+            const buyPct = Math.max(0, Math.min(100, (buy / sell) * 100));
+            const commPct = Math.max(0, Math.min(100, (commAmount / sell) * 100));
+            const shipPct = Math.max(0, Math.min(100, (ship / sell) * 100));
+            const vatPct = Math.max(0, Math.min(100, (payableVat / sell) * 100));
+            const profitPct = Math.max(0, Math.min(100, (netProfit / sell) * 100));
+
+            document.getElementById('barBuy').style.width = `${buyPct}%`;
+            document.getElementById('barComm').style.width = `${commPct}%`;
+            document.getElementById('barShip').style.width = `${shipPct}%`;
+            document.getElementById('barVat').style.width = `${vatPct}%`;
+            document.getElementById('barProfit').style.width = `${profitPct}%`;
+
+            document.getElementById('breakdownHint').innerText = `%${margin.toFixed(1)} Net Marj`;
+        }
+
+        function resetQuickForm() {
+            document.getElementById('quickBuy').value = '';
+            document.getElementById('quickSell').value = '';
+            document.getElementById('quickComm').value = '';
+            document.getElementById('quickShip').value = '';
+            calculateQuick();
+        }
+
+        // 2. FİZİBİLİTE MOTORU
+        function calculateFeasibility() {
+            const buy = parseFloat(document.getElementById('detBuy').value) || 0;
+            const sell = parseFloat(document.getElementById('detSell').value) || 0;
+            const comm = parseFloat(document.getElementById('detComm').value) || 0;
+            const ship = parseFloat(document.getElementById('detShip').value) || 0;
+            const ads = parseFloat(document.getElementById('detAds').value) || 0;
+            const extra = parseFloat(document.getElementById('detExtra').value) || 0;
+
+            if (sell === 0) return;
+
+            const commAmt = sell * (comm / 100);
+            const totalExp = buy + commAmt + ship + ads + extra;
+            const profit = sell - totalExp;
+            const margin = (profit / sell) * 100;
+
+            document.getElementById('feasProfit').innerText = `${profit.toFixed(2)} ${currentCurrency}`;
+            document.getElementById('feasMargin').innerText = `%${margin.toFixed(2)}`;
+
+            const breakEvenRoas = ads > 0 ? (sell / (profit + ads)).toFixed(2) : '-';
+            document.getElementById('feasBreakEven').innerText = breakEvenRoas !== '-' ? `${breakEvenRoas}x` : '-';
+
+            const badge = document.getElementById('feasBadge');
+            const adSens = document.getElementById('feasAdSens');
+
+            if (margin >= 20) {
+                badge.innerText = 'KESİNLİKLE SATILMALI';
+                badge.className = 'text-sm font-extrabold px-4 py-1.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300';
+                adSens.innerText = 'YÜKSEK';
+            } else if (margin >= 10) {
+                badge.innerText = 'UYGUN (DİKKATLİ OLUNMALIDIR)';
+                badge.className = 'text-sm font-extrabold px-4 py-1.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-300';
+                adSens.innerText = 'ORTA';
+            } else if (margin > 0) {
+                badge.innerText = 'DÜŞÜK MARJ (RİSKLİ)';
+                badge.className = 'text-sm font-extrabold px-4 py-1.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300';
+                adSens.innerText = 'HASSAS';
+            } else {
+                badge.innerText = 'SATILMAMALI (ZARAR)';
+                badge.className = 'text-sm font-extrabold px-4 py-1.5 rounded-full bg-red-100 text-red-800 dark:bg-red-900/60 dark:text-red-300';
+                adSens.innerText = 'YOK';
+            }
+        }
+
+        // 3. HEDEF FİYAT MATRİSİ
+        function calculateTargetMatrix() {
+            const buy = parseFloat(document.getElementById('targetBuy').value) || 0;
+            const targetMargin = parseFloat(document.getElementById('targetMargin').value) || 0;
+            const commRate = parseFloat(document.getElementById('targetComm').value) || 0;
+            const ship = parseFloat(document.getElementById('targetShip').value) || 0;
+
+            const tbody = document.getElementById('targetTableBody');
+            if (buy === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400">Hesaplama yapmak için lütfen yukarıdaki bilgileri doldurun.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = '';
+            const steps = [-10, -5, 0, 5, 10, 20];
+
+            steps.forEach(step => {
+                const effectiveMargin = targetMargin + step;
+                if (effectiveMargin >= 100) return;
+
+                const denom = 1 - (commRate / 100) - (effectiveMargin / 100);
+                if (denom <= 0) return;
+
+                const price = (buy + ship) / denom;
+                const commAmount = price * (commRate / 100);
+                const netProfit = price * (effectiveMargin / 100);
+
+                const isTarget = step === 0;
+                const tr = document.createElement('tr');
+                tr.className = isTarget ? 'bg-blue-50/80 dark:bg-blue-900/30 font-bold' : 'hover:bg-slate-50 dark:hover:bg-slate-700/50';
+
+                tr.innerHTML = `
+                    <td class="p-3 font-semibold">${price.toFixed(2)} ${currentCurrency}</td>
+                    <td class="p-3 text-slate-500">${commAmount.toFixed(2)} ${currentCurrency}</td>
+                    <td class="p-3 text-emerald-600 dark:text-emerald-400">${netProfit.toFixed(2)} ${currentCurrency}</td>
+                    <td class="p-3">%${effectiveMargin.toFixed(1)}</td>
+                    <td class="p-3">
+                        ${isTarget ? '<span class="text-xs px-2 py-0.5 rounded bg-blue-600 text-white font-bold">HEDEF</span>' : '<span class="text-xs text-slate-400">Alternatif</span>'}
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // 4. KARŞILAŞTIRMA MATRİSİ (Hatalar düzeltildi)
+        function calculateMatrix() {
+            const buy = parseFloat(document.getElementById('matrixBuy').value) || 0;
+            const sell = parseFloat(document.getElementById('matrixSell').value) || 0;
+            const ship = parseFloat(document.getElementById('matrixShip').value) || 0;
+
+            const tbody = document.getElementById('matrixTableBody');
+            if (sell === 0 || buy === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400">Hesaplama bekleniyor...</td></tr>`;
+                return;
+            }
+
+            const platforms = [
+                { name: 'Trendyol', comm: 18, icon: 'fa-bag-shopping text-orange-500' },
+                { name: 'Hepsiburada', comm: 17, icon: 'fa-store text-orange-600' },
+                { name: 'Amazon TR', comm: 13, icon: 'fa-amazon text-amber-500' },
+                { name: 'N11', comm: 15, icon: 'fa-cart-shopping text-red-500' },
+                { name: 'Çiçeksepeti', comm: 20, icon: 'fa-seedling text-emerald-500' }
+            ];
+
+            tbody.innerHTML = '';
+            let bestPlatform = null;
+            let maxProfit = -Infinity;
+
+            platforms.forEach(p => {
+                const commAmt = sell * (p.comm / 100);
+                const profit = sell - (buy + commAmt + ship);
+                const margin = (profit / sell) * 100;
+
+                if (profit > maxProfit) {
+                    maxProfit = profit;
+                    bestPlatform = p.name;
+                }
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-700/50';
+                tr.innerHTML = `
+                    <td class="p-3 font-semibold flex items-center gap-2"><i class="fa-solid ${p.icon}"></i> ${p.name}</td>
+                    <td class="p-3">%${p.comm}</td>
+                    <td class="p-3">${ship.toFixed(2)} ${currentCurrency}</td>
+                    <td class="p-3 font-bold ${profit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}">${profit.toFixed(2)} ${currentCurrency}</td>
+                    <td class="p-3 font-medium">%${margin.toFixed(1)}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            if (bestPlatform) {
+                document.getElementById('bestPlatformText').innerText = `En yüksek kârlılık ${maxProfit.toFixed(2)} ${currentCurrency} ile ${bestPlatform} platformundadır.`;
+            }
+        }
+
+        // 5. ROAS VE İADE HESAPLARI
+        function calculateRoas() {
+            const spend = parseFloat(document.getElementById('roasSpend').value) || 0;
+            const rev = parseFloat(document.getElementById('roasRevenue').value) || 0;
+
+            if (spend === 0) {
+                document.getElementById('resRoasVal').innerText = '0.00x';
+                document.getElementById('resCosVal').innerText = '%0.00';
+                return;
+            }
+
+            const roas = rev / spend;
+            const cos = (spend / rev) * 100;
+
+            document.getElementById('resRoasVal').innerText = `${roas.toFixed(2)}x`;
+            document.getElementById('resCosVal').innerText = `%${cos.toFixed(2)}`;
+        }
+
+        function calculateReturnCost() {
+            const orders = parseFloat(document.getElementById('retOrders').value) || 0;
+            const rate = parseFloat(document.getElementById('retRate').value) || 0;
+            const shipCost = parseFloat(document.getElementById('retShipCost').value) || 0;
+
+            const retQty = Math.round(orders * (rate / 100));
+            const totalLoss = retQty * shipCost;
+
+            document.getElementById('resRetQty').innerText = `${retQty} Adet`;
+            document.getElementById('resRetTotalLoss').innerText = `${totalLoss.toFixed(2)} ${currentCurrency}`;
+        }
+
+        // 6. PROJEKSİYON HESAPLARI
+        function calculateProjection() {
+            const qty = parseFloat(document.getElementById('projSalesQty').value) || 0;
+            const price = parseFloat(document.getElementById('projPrice').value) || 0;
+            const unitProfit = parseFloat(document.getElementById('projUnitProfit').value) || 0;
+
+            const monthlyRev = qty * price;
+            const monthlyProfit = qty * unitProfit;
+
+            document.getElementById('projMonthlyRev').innerText = `${monthlyRev.toFixed(2)} ${currentCurrency}`;
+            document.getElementById('projMonthlyProfit').innerText = `${monthlyProfit.toFixed(2)} ${currentCurrency}`;
+
+            document.getElementById('projYearlyRev').innerText = `${(monthlyRev * 12).toFixed(2)} ${currentCurrency}`;
+            document.getElementById('projYearlyProfit').innerText = `${(monthlyProfit * 12).toFixed(2)} ${currentCurrency}`;
+        }
+
+        function shareResult() {
+            const profit = document.getElementById('resNetProfit').innerText;
+            const text = `EticaretKar ile e-ticaret kârımı hesapladım! Sipariş başı net kârım: ${profit}. Sen de ücretsiz hesapla:`;
+            if (navigator.share) {
+                navigator.share({
+                    title: 'EticaretKar Hesaplama Sonucu',
+                    text: text,
+                    url: window.location.href,
+                }).catch(() => {});
+            } else {
+                navigator.clipboard.writeText(`${text} ${window.location.href}`);
+                alert('Sonuç ve bağlantı panoya kopyalandı!');
+            }
+        }
+
+        window.onload = function() {
+            updateQuickComm();
+        };
+    </script>
+</body>
+</html>
